@@ -83,7 +83,6 @@ private struct CalendarsSettings: View {
     @State private var selection: UUID?
 
     var body: some View {
-        @Bindable var app = app
         HSplitView {
             List(selection: $selection) {
                 Section("Calendar Sets") {
@@ -93,22 +92,19 @@ private struct CalendarsSettings: View {
             }
             .frame(minWidth: 160, maxWidth: 200)
             Group {
-                if let i = app.sets.firstIndex(where: { $0.id == selection }) {
+                if let current = app.sets.first(where: { $0.id == selection }) {
+                    let set = binding(for: current)
                     Form {
-                        TextField("Name", text: $app.sets[i].name)
+                        TextField("Name", text: set.name)
                         Section("Calendars in this set") {
                             ForEach(app.allCalendars) { c in
-                                Toggle(isOn: Binding(
-                                    get: { app.sets[i].calendarIDs.contains(c.id) },
-                                    set: { on in
-                                        if on { app.sets[i].calendarIDs.append(c.id) } else { app.sets[i].calendarIDs.removeAll { $0 == c.id } }
-                                    })) { Label { Text(c.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.color) } }
+                                Toggle(isOn: Binding(get: { set.wrappedValue.calendarIDs.contains(c.id) },
+                                                     set: { set.wrappedValue.setMember(c.id, $0) })) {
+                                    Label { Text(c.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.color) }
+                                }
                             }
                         }
-                        Button("Delete Set", role: .destructive) {
-                            if app.activeSetID == app.sets[i].id { app.activeSetID = nil }
-                            app.sets.remove(at: i); selection = nil
-                        }
+                        Button("Delete Set", role: .destructive) { selection = nil; app.deleteSet(current.id) }
                     }.formStyle(.grouped)
                 } else {
                     ContentUnavailableView("Calendar Sets", systemImage: "square.stack.3d.up",
@@ -116,6 +112,13 @@ private struct CalendarsSettings: View {
                 }
             }
         }
+    }
+
+    // Looks the set up by id on every read: SwiftUI can still read the binding once after the
+    // set is deleted, and indexing the array at that point crashes.
+    private func binding(for set: CalendarSet) -> Binding<CalendarSet> {
+        Binding(get: { app.sets.first { $0.id == set.id } ?? set },
+                set: { new in if let i = app.sets.firstIndex(where: { $0.id == set.id }) { app.sets[i] = new } })
     }
 }
 

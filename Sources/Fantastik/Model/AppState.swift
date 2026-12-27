@@ -13,6 +13,11 @@ struct CalendarSet: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var calendarIDs: [String]
+
+    mutating func setMember(_ calendarID: String, _ on: Bool) {
+        if on { if !calendarIDs.contains(calendarID) { calendarIDs.append(calendarID) } }
+        else { calendarIDs.removeAll { $0 == calendarID } }
+    }
 }
 
 struct EventTemplate: Codable, Identifiable, Hashable {
@@ -109,10 +114,13 @@ final class AppState {
     }
 
     func setVisible(_ id: String, _ visible: Bool) {
-        if let i = sets.firstIndex(where: { $0.id == activeSetID }) {
-            if visible { if !sets[i].calendarIDs.contains(id) { sets[i].calendarIDs.append(id) } }
-            else { sets[i].calendarIDs.removeAll { $0 == id } }
-        } else if visible { hiddenCalendarIDs.remove(id) } else { hiddenCalendarIDs.insert(id) }
+        if let i = sets.firstIndex(where: { $0.id == activeSetID }) { sets[i].setMember(id, visible) }
+        else if visible { hiddenCalendarIDs.remove(id) } else { hiddenCalendarIDs.insert(id) }
+    }
+
+    func deleteSet(_ id: UUID) {
+        if activeSetID == id { activeSetID = nil }
+        sets.removeAll { $0.id == id }
     }
 
     func saveCurrentAsSet(named name: String) {
